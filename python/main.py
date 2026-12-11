@@ -68,6 +68,7 @@ class Bot(commands.Bot):
 
     @tasks.loop(minutes=5)
     async def stats_command(self):
+        print("Updating stats command")
         member_count = self.server.member_count
         members_online = 0
         bots = 0
@@ -77,13 +78,13 @@ class Bot(commands.Bot):
                 members_online += 1
             elif member.bot:
                 bots += 1
-        total_users_channel = self.server.get_channel(1470283340685901915)
+        total_users_channel = self.server.get_channel(1580726220251865110)
         await total_users_channel.edit(name=f"📊 | Users: {member_count - bots}")
 
-        online_users_channel = self.server.get_channel(1470279109203595387)
+        online_users_channel = self.server.get_channel(1580726220251865111)
         await online_users_channel.edit(name=f"🟢 | Online: {members_online}")
 
-        bots_channel = self.server.get_channel(1470279218918195272)
+        bots_channel = self.server.get_channel(1580726220251865112)
         await bots_channel.edit(name=f"🤖 | Bots: {bots}")
 
 

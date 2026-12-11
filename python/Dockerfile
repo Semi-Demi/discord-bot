@@ -8,8 +8,6 @@ COPY --from=ghcr.io/astral-sh/uv:0.9.2 /uv /bin/
 
 RUN uv sync
 
-COPY python/time_tracking.py time_tracking.py
-COPY python/user_xp.py user_xp.py
-COPY python/main.py main.py
+COPY python/ .
 
 CMD ["uv", "run", "main.py"]
