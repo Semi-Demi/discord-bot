@@ -1,0 +1,22 @@
+services:
+  python-bot:
+    environment:
+      - PYTHONUNBUFFERED=1
+    develop:
+      watch:
+        - action: sync+restart
+          path: ./python
+          target: /app/discord-bot
+          ignore:
+            - __pycache__
+            - Dockerfile
+        - action: rebuild
+          path: pyproject.toml
+        - action: rebuild
+          path: uv.lock
+        - action: rebuild
+          path: python/Dockerfile
+  redbot:
+    profiles: [music]
+  lavalink:
+    profiles: [music]
