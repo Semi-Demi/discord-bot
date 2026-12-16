@@ -18,5 +18,3 @@ services:
           path: python/Dockerfile
   redbot:
     profiles: [music]
-  lavalink:
-    profiles: [music]

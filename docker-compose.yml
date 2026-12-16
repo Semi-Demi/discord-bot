@@ -44,15 +44,10 @@ services:
       - redbot_data:/data
     networks:
       - internet-network
-  lavalink:
-    build:
-      context: .
-      dockerfile: Lavalink/Dockerfile
-    container_name: redbot-lavalink
-    env_file: Lavalink/.env
-    restart: unless-stopped
-    networks:
-      - internet-network
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
 volumes:
   db_data:
   redbot_data:
