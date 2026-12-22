@@ -40,6 +40,13 @@ class Bot(commands.Bot):
     async def on_ready(self):
         print(f"Logged in as {self.user}")
 
+        # Register every server the bot is in
+        for guild in self.guilds:
+            self.cursor.execute(
+                "INSERT IGNORE INTO guild_config (guild_id) VALUES (%s)", (guild.id,)
+            )
+        self.conn.commit()
+
         # Initialize server and DJ bot reference
         self.server = self.guilds[0]
         member = self.server.get_member(int(os.getenv("DJ_USER_ID")))

@@ -21,7 +21,7 @@ docker compose logs -f redbot
 3. `!reload audio` (first start downloads the jar, ~1–2 min)
 4. `!play <song>` to test
 
-**Optional, if YouTube fails:** `!llset config cipherserver` (`https://cipher.kikkia.dev/`) and `!llset ytauth` (refresh token, **DM only**). Check syntax with `!help <command>`, then `!reload audio`.
+**Optional, if YouTube fails:** `!llset config cipherserver` (`https://cipher.kikkia.dev/`) and `!llset ytauth setup` (refresh token, **DM only**). Check syntax with `!help <command>`, then `!reload audio`.
 
 ## Update
 ```bash
