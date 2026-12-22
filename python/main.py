@@ -8,7 +8,15 @@ import mysql.connector
 from datetime import datetime
 
 from time_tracking import add_active_session, get_active_sessions, update_time_stat
-from user_xp import calculate_total_xp, calculate_voice_xp, calculate_chat_xp, add_xp
+from user_xp import (
+    calculate_total_xp,
+    calculate_voice_xp,
+    calculate_chat_xp,
+    add_xp,
+    get_total_xp,
+    level_from_total,
+)
+from members import add_member
 
 load_dotenv()
 
@@ -51,15 +59,9 @@ class Bot(commands.Bot):
         self.server = self.guilds[0]
         member = self.server.get_member(int(os.getenv("DJ_USER_ID")))
 
-        # Perform a DB sync to ensure all members are in the database
+        # Make sure every member is in the database
         for member in self.server.members:
-            query = """INSERT IGNORE INTO Users (user_id, name, joined_date, xp, user_level, prestige, messages_sent) 
-               VALUES(%s, %s, %s, %s, %s, %s, %s);"""
-
-            self.cursor.execute(
-                query, (member.id, member.name, member.joined_at, 0, 1, 0, 0)
-            )
-            self.conn.commit()
+            add_member(member, self.cursor, self.conn)
 
         get_active_sessions(self.server, self.cursor, self.conn)
 
@@ -100,46 +102,30 @@ bot = Bot()
 
 @bot.command(name="xp")
 async def check_xp(ctx):
-    query = """SELECT xp FROM Users WHERE user_id = %s;"""
-    bot.cursor.execute(query, (ctx.author.id,))
-    result = bot.cursor.fetchone()
-
-    if result:
-        xp = result[0]
-        await ctx.send(f"{ctx.author.mention}, you have {xp} XP!")
-    else:
-        await ctx.send(f"{ctx.author.mention}, you have 0 XP!")
+    total_xp = get_total_xp(ctx.guild.id, ctx.author.id, bot.cursor)
+    prestige, level, level_xp = level_from_total(total_xp)
+    await ctx.send(
+        f"{ctx.author.mention}, you have {level_xp} XP in this level ({total_xp} total)!"
+    )
 
 
 @bot.command(name="level")
 async def check_level(ctx):
-    query = """SELECT user_level, prestige FROM Users WHERE user_id = %s;"""
-    bot.cursor.execute(query, (ctx.author.id,))
-    result = bot.cursor.fetchone()
-
-    if result:
-        level, prestige = result
-
-    if level and prestige:
+    total_xp = get_total_xp(ctx.guild.id, ctx.author.id, bot.cursor)
+    prestige, level, level_xp = level_from_total(total_xp)
+    if prestige:
         await ctx.send(
             f"{ctx.author.mention}, you are Prestige {prestige} level {level}!"
         )
-    elif level:
-        await ctx.send(f"{ctx.author.mention}, you are at level {level}!")
     else:
-        await ctx.send(f"{ctx.author.mention}, you are at level 1!")
+        await ctx.send(f"{ctx.author.mention}, you are at level {level}!")
 
 
 # When someone joins the server
 @bot.event
 async def on_member_join(member):
     print(f"{member} has joined the server.")
-
-    query = """INSERT IGNORE INTO Users (user_id, name, joined_date, xp, user_level, prestige, messages_sent) 
-               VALUES(%s, %s, %s, %s, %s, %s, %s);"""
-
-    bot.cursor.execute(query, (member.id, member.name, member.joined_at, 0, 1, 0, 0))
-    bot.conn.commit()
+    add_member(member, bot.cursor, bot.conn)
 
 
 @bot.event
@@ -152,10 +138,10 @@ async def on_voice_state_update(member, before, after):
 
 @bot.event
 async def on_message(ctx):
-    if ctx.author.bot:
+    if ctx.author.bot or ctx.guild is None:
         return
     xp = calculate_chat_xp()
-    add_xp(ctx.author.id, xp, bot.cursor, bot.conn)
+    add_xp(ctx.guild.id, ctx.author.id, xp, bot.cursor, bot.conn)
     await bot.process_commands(ctx)
 
 

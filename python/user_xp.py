@@ -18,6 +18,18 @@ def xp_needed(level, prestige):
     return int((level / XP_INCREASE_RATE) ** XP_PER_LEVEL) * (1 + prestige * 0.10)
 
 
+def level_from_total(total_xp):
+    remaining = total_xp * 10  # tenths of XP
+
+    for prestige in range(MAX_PRESTIGE + 1):
+        for level in range(1, MAX_LEVEL + 1):
+            cost = int((level / XP_INCREASE_RATE) ** XP_PER_LEVEL) * (10 + prestige)
+            if remaining < cost:
+                return prestige, level, remaining // 10
+            remaining -= cost
+    return MAX_PRESTIGE, MAX_LEVEL, 0
+
+
 def calculate_total_xp():
     total_xp = 0
     for p in range(MAX_PRESTIGE + 1):
@@ -28,36 +40,39 @@ def calculate_total_xp():
     print(f"\nTotal XP needed for all levels and prestiges: {total_xp}")
 
 
-def add_xp(user_id, xp, cursor, conn):
-    query = """SELECT user_level, prestige, xp FROM Users WHERE user_id = %s;"""
-    cursor.execute(query, (user_id,))
-    level, prestige, current_xp = cursor.fetchone()
+def add_xp(guild_id, user_id, xp, cursor, conn):
+    query = """UPDATE guild_members
+               SET total_xp = total_xp + %s
+               WHERE guild_id = %s AND user_id = %s;"""
+    cursor.execute(query, (xp, guild_id, user_id))
 
-    levelup, prestigeup = False, False
-
-    xp_required = xp_needed(level, prestige)
-    print("required xp", xp_required)
-    print("xp added", xp + current_xp)
-    if xp + current_xp >= xp_required:
-        level += 1
-        levelup = True
-        xp = 0
-    else:
-        xp += current_xp
-
-    if level > MAX_LEVEL:
-        if prestige < MAX_PRESTIGE:
-            prestige += 1
-            level = 1
-            xp = 0
-            prestigeup = True
-        else:
-            level = MAX_LEVEL
-            levelup = False
-            xp = 0
-
-    query = """UPDATE Users SET xp = %s, user_level = %s, prestige = %s WHERE user_id = %s"""
-    cursor.execute(query, (xp, level, prestige, user_id))
+    query = (
+        """SELECT total_xp FROM guild_members WHERE guild_id = %s AND user_id = %s;"""
+    )
+    cursor.execute(query, (guild_id, user_id))
+    row = cursor.fetchone()
     conn.commit()
 
+    if row is None:
+        print(f"No guild_members row for user {user_id} in guild {guild_id}")
+        return False, False
+
+    new_total_xp = row[0]
+
+    previous_total_xp = new_total_xp - xp
+
+    previous_prestige, previous_level, _ = level_from_total(previous_total_xp)
+    new_prestige, new_level, _ = level_from_total(new_total_xp)
+
+    prestigeup = new_prestige > previous_prestige
+    levelup = prestigeup or new_level > previous_level
     return levelup, prestigeup
+
+
+def get_total_xp(guild_id, user_id, cursor):
+    query = (
+        """SELECT total_xp FROM guild_members WHERE guild_id = %s AND user_id = %s;"""
+    )
+    cursor.execute(query, (guild_id, user_id))
+    row = cursor.fetchone()
+    return row[0] if row else 0

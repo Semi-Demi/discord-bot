@@ -89,7 +89,7 @@ def update_time_stat(server, cursor, conn, member, heartbeat_time=None):
         conn.commit()
 
         xp = calculate_voice_xp(time_in_voice)
-        levelup, prestigeup = add_xp(member, xp, cursor, conn)
+        levelup, prestigeup = add_xp(server.id, member, xp, cursor, conn)
 
         if levelup:
             print(f"{server.get_member(member)} leveled up!")
