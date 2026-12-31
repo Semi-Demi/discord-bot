@@ -24,6 +24,8 @@ from user_xp import (
 )
 from members import add_member
 
+from message_stats import count_message, save_channels
+
 load_dotenv()
 
 TOKEN = os.getenv("DISCORD_TOKEN")
@@ -70,6 +72,7 @@ class Bot(commands.Bot):
             add_member(member, self.cursor, self.conn)
 
         recover_sessions(self.server, self.cursor, self.conn)
+        save_channels(self.server, self.cursor, self.conn)
 
         self.stats_command.start()
         self.time_heartbeat.start()
@@ -152,6 +155,7 @@ async def on_message(ctx):
         return
     xp = calculate_chat_xp()
     add_xp(ctx.guild.id, ctx.author.id, xp, bot.cursor, bot.conn)
+    count_message(ctx.guild.id, ctx.author.id, ctx.channel.id, bot.cursor, bot.conn)
     await bot.process_commands(ctx)
 
 
