@@ -89,7 +89,7 @@ def update_time_stat(server, cursor, conn, member, heartbeat_time=None):
         conn.commit()
 
         xp = calculate_voice_xp(time_in_voice)
-        levelup, prestigeup = add_xp(member, xp, cursor, conn)
+        levelup, prestigeup = add_xp(server.id, member, xp, cursor, conn)
 
         if levelup:
             print(f"{server.get_member(member)} leveled up!")
@@ -106,3 +106,74 @@ def update_time_stat(server, cursor, conn, member, heartbeat_time=None):
         )
 
         conn.commit()
+
+
+def start_session(guild_id, user_id, channel_id, cursor, conn):
+    now = datetime.now().replace(microsecond=0)
+
+    query = """INSERT IGNORE INTO voice_sessions
+                   (guild_id, user_id, channel_id, joined_at, last_heartbeat)
+               VALUES (%s, %s, %s, %s, %s);"""
+    cursor.execute(query, (guild_id, user_id, channel_id, now, now))
+    conn.commit()
+
+
+def end_session(guild_id, user_id, cursor, conn, left_at=None):
+    if left_at is None:
+        left_at = datetime.now().replace(microsecond=0)
+
+    # Find the open session
+    query = """SELECT session_id, joined_at FROM voice_sessions
+               WHERE guild_id = %s AND user_id = %s AND left_at IS NULL;"""
+    cursor.execute(query, (guild_id, user_id))
+    row = cursor.fetchone()
+    if row is None:
+        return False, False
+
+    session_id, joined_at = row
+    seconds = (left_at - joined_at).total_seconds()
+
+    # Close it
+    query = """UPDATE voice_sessions SET left_at = %s WHERE session_id = %s;"""
+    cursor.execute(query, (left_at, session_id))
+
+    # Pay the XP (add_xp also commits)
+    xp = calculate_voice_xp(seconds)
+    return add_xp(guild_id, user_id, xp, cursor, conn)
+
+
+def move_session(guild_id, user_id, new_channel_id, cursor, conn):
+    # Close the old channel's session and pay its XP
+    result = end_session(guild_id, user_id, cursor, conn)
+
+    # Open a session in the new channel
+    start_session(guild_id, user_id, new_channel_id, cursor, conn)
+
+    return result
+
+
+def update_heartbeat(cursor, conn):
+    now = datetime.now().replace(microsecond=0)
+    query = """UPDATE voice_sessions SET last_heartbeat = %s WHERE left_at IS NULL;"""
+    cursor.execute(query, (now,))
+    conn.commit()
+
+
+def recover_sessions(guild, cursor, conn):
+    # Close sessions left open when the bot stopped
+    query = """SELECT user_id, last_heartbeat FROM voice_sessions
+               WHERE guild_id = %s AND left_at IS NULL;"""
+    cursor.execute(query, (guild.id,))
+    for user_id, last_heartbeat in cursor.fetchall():
+        end_session(
+            guild.id,
+            user_id,
+            cursor,
+            conn,
+            left_at=last_heartbeat.replace(microsecond=0),
+        )
+
+    # Open sessions for everyone in voice right now
+    for member in guild.members:
+        if member.voice and member.voice.channel and not member.bot:
+            start_session(guild.id, member.id, member.voice.channel.id, cursor, conn)
