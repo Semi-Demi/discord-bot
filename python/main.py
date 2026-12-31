@@ -93,13 +93,13 @@ class Bot(commands.Bot):
                 members_online += 1
             elif member.bot:
                 bots += 1
-        total_users_channel = self.server.get_channel(1580726220251865110)
+        total_users_channel = self.server.get_channel(int(os.getenv("USERS_CHANNEL")))
         await total_users_channel.edit(name=f"📊 | Users: {member_count - bots}")
 
-        online_users_channel = self.server.get_channel(1580726220251865111)
+        online_users_channel = self.server.get_channel(int(os.getenv("ONLINE_CHANNEL")))
         await online_users_channel.edit(name=f"🟢 | Online: {members_online}")
 
-        bots_channel = self.server.get_channel(1580726220251865112)
+        bots_channel = self.server.get_channel(int(os.getenv("BOT_CHANNEL")))
         await bots_channel.edit(name=f"🤖 | Bots: {bots}")
 
 
