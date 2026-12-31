@@ -7,7 +7,13 @@ import os
 import mysql.connector
 from datetime import datetime
 
-from time_tracking import add_active_session, get_active_sessions, update_time_stat
+from time_tracking import (
+    start_session,
+    end_session,
+    move_session,
+    update_heartbeat,
+    recover_sessions,
+)
 from user_xp import (
     calculate_total_xp,
     calculate_voice_xp,
@@ -63,17 +69,14 @@ class Bot(commands.Bot):
         for member in self.server.members:
             add_member(member, self.cursor, self.conn)
 
-        get_active_sessions(self.server, self.cursor, self.conn)
+        recover_sessions(self.server, self.cursor, self.conn)
 
         self.stats_command.start()
         self.time_heartbeat.start()
 
     @tasks.loop(minutes=1)
     async def time_heartbeat(self):
-        print("Updating heartbeat")
-        now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        self.cursor.execute(""" UPDATE VoiceActive SET last_heartbeat = %s;""", (now,))
-        self.conn.commit()
+        update_heartbeat(self.cursor, self.conn)
 
     @tasks.loop(minutes=5)
     async def stats_command(self):
@@ -130,10 +133,17 @@ async def on_member_join(member):
 
 @bot.event
 async def on_voice_state_update(member, before, after):
+    if member.bot:
+        return
+
     if before.channel is None and after.channel:
-        add_active_session(member, bot.cursor, bot.conn)
+        start_session(
+            member.guild.id, member.id, after.channel.id, bot.cursor, bot.conn
+        )
     elif before.channel and after.channel is None:
-        update_time_stat(bot.server, bot.cursor, bot.conn, member.id)
+        end_session(member.guild.id, member.id, bot.cursor, bot.conn)
+    elif before.channel != after.channel:
+        move_session(member.guild.id, member.id, after.channel.id, bot.cursor, bot.conn)
 
 
 @bot.event

@@ -7,7 +7,7 @@ XP_PER_LEVEL = 1.2
 
 
 def calculate_voice_xp(seconds):
-    return int(seconds // 10) * XP_RATE_VOICE
+    return int(seconds // 60) * XP_RATE_VOICE
 
 
 def calculate_chat_xp():
